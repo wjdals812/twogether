@@ -11,7 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # RLS returns no rows to the anon key, but the query still reaches the database
-      - run: curl -fsS "$SUPABASE_URL/rest/v1/rooms?select=id&limit=1" -H "apikey: $SUPABASE_ANON_KEY"
+      - run: |
+          curl -fsS "$SUPABASE_URL/rest/v1/rooms?select=id&limit=1" -H "apikey: $SUPABASE_ANON_KEY"
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}

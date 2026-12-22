@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Course, { type Stop } from './Course'
+import { useConfirm } from './Confirm'
 import { koError } from './errors'
 import { supabase } from './supabase'
 import { RoomForm, type Room } from './RoomGate'
@@ -83,6 +84,7 @@ export default function PlaceMap({ room, rooms, onSwitch, onRefresh, onRoom, onR
   const [chatFor, setChatFor] = useState<string | null>(null)
   const [courseOpen, setCourseOpen] = useState(false)
   const [savedCoursesOpen, setSavedCoursesOpen] = useState(false)
+  const { ask, dialog: confirmDialog } = useConfirm()
   const [renaming, setRenaming] = useState<string | null>(null) // draft name while the rename dialog is open
   const [uid, setUid] = useState('')
 
@@ -128,8 +130,11 @@ export default function PlaceMap({ room, rooms, onSwitch, onRefresh, onRoom, onR
     else setError(`댓글 저장 실패: ${error?.message}`)
   }
 
-  async function unsay(c: Comment) {
-    if (!window.confirm('삭제하시겠습니까?')) return
+  function unsay(c: Comment) {
+    ask('대화를 삭제할까요?', '삭제', () => doUnsay(c))
+  }
+
+  async function doUnsay(c: Comment) {
     setComments((prev) => prev.filter((x) => x.id !== c.id))
     const { error } = await supabase.from('place_comments').delete().eq('id', c.id)
     if (error) {
@@ -345,8 +350,11 @@ export default function PlaceMap({ room, rooms, onSwitch, onRefresh, onRoom, onR
     if (p) focusPlace(p)
   }
 
-  async function remove(p: Saved) {
-    if (!window.confirm(`'${p.name}'을(를) 삭제할까요?`)) return
+  function remove(p: Saved) {
+    ask(`'${p.name}'을(를) 삭제할까요?`, '삭제', () => doRemove(p))
+  }
+
+  async function doRemove(p: Saved) {
     setSaved((prev) => prev.filter((s) => s.id !== p.id))
     const { error } = await supabase.from('places').delete().eq('id', p.id)
     if (error) {
@@ -361,14 +369,19 @@ export default function PlaceMap({ room, rooms, onSwitch, onRefresh, onRoom, onR
     const warning = last
       ? '마지막 사람이라 방과 저장한 장소, 대화가 모두 삭제됩니다.'
       : '나가면 이 방의 장소와 대화를 볼 수 없습니다. 초대 코드로 다시 들어올 수 있습니다.'
-    if (!window.confirm(`방을 나갈까요?
-${warning}`)) return
-    const { error } = await supabase.rpc('leave_room', { rid: room.id })
-    if (error) setError(`나가기 실패: ${koError(error)}`)
-    else {
-      setView('rooms')
-      onLeave()
-    }
+    ask(
+      '방을 나갈까요?',
+      '나가기',
+      async () => {
+        const { error } = await supabase.rpc('leave_room', { rid: room.id })
+        if (error) setError(`나가기 실패: ${koError(error)}`)
+        else {
+          setView('rooms')
+          onLeave()
+        }
+      },
+      warning,
+    )
   }
 
   const showRooms = () => {
@@ -695,6 +708,7 @@ ${warning}`)) return
       {savedCoursesOpen && (
         <SavedCourses roomId={room.id} onClose={() => setSavedCoursesOpen(false)} onPick={pickStop} />
       )}
+      {confirmDialog}
       {renaming !== null && (
         <div className="modal center" onClick={() => setRenaming(null)}>
           <form
